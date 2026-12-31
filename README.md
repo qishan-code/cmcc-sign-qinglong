@@ -1,6 +1,6 @@
 # 中国移动 / 中国联通 自动签到与活动自动化
 
-一套基于抓包分析的中国移动 App 活动自动化脚本，覆盖签到领流量/话费、周三充值日拼图、评价有礼、限时秒杀、话费余额查询等日常活动。首次抓包获取 `app_token`；会话模板里的 `t`（一键登录票据）约 30 天到期，到期或 App 重新登录后需重抓一次（见「获取凭证」「自动恢复」）；支持多账号、消息推送、定时任务。另附中国联通每日签到脚本 `unicom_signin.js`（纯 Node，使用独立的 `unicom_ck` 抓包授权）。
+一套基于抓包分析的中国移动 App 活动自动化脚本，覆盖签到领流量/话费、周三充值日拼图、评价有礼、限时秒杀、话费余额查询等日常活动。首次抓包获取 `app_token`；会话模板里的 `t`（一键登录票据）约 30 天到期，到期或 App 重新登录后需重抓一次（见「获取凭证」「自动恢复」）；支持多账号、消息推送、定时任务。另附完整中国联通每日常驻任务 `unicom/unicom_daily.py`（主签到 + `chinaUnicom.py` 10 个活动模块 + cu-tools 3 个扩展，使用独立的 `unicom_ck` 抓包授权）。
 
 ## 功能一览
 
@@ -15,12 +15,12 @@
 | `cmcc_fee.py` | 话费余额查询并推送（会话仅 ~180 秒，须抓完立刻跑，不能进定时任务） | 手动 |
 | `cmcc_flow.py` + `flow.js` | 流量余量 → iPhone 桌面 Widget（每 15 分钟自动刷新；`t` 有效期内无需再抓包） | Mac 常驻每 15 分钟 |
 | `cmcc_yunpan.py` | 中国移动云盘（云朵中心）AI豆签到、任务、记录豆领取、备份/通知任务及活动巡检；使用独立的 `ydyp_*` 环境变量授权 | 每天 4 次（8/10/12/15 点） |
-| `unicom_signin.js` | 中国联通每日签到、任务中心、月签有礼、话费红包/积分查询；纯 Node，使用独立的 `unicom_ck` 抓包授权 | 每天 1 次 |
+| `unicom/unicom_daily.py` | 中国联通全任务入口：主签到/任务中心/月签有礼/话费红包（`unicom_signin.js`）+ `chinaUnicom.py` 10 个活动模块 + cu-tools 3 个扩展（通通乡村/福利商城九宫格/好运开转）；使用独立的 `unicom_ck` 抓包授权 | 每天 1 次 |
 | `liaoning/liaoning.py` | [辽宁移动专属活动](docs/liaoning.md)（充值先领券抽奖） | 辽宁号码每天 1 次 |
 
 分省/分活动的详细说明归档在 [docs/](docs/) 目录（如 [辽宁移动活动](docs/liaoning.md)）。
 
-除 `cmcc_yunpan.py`、`unicom_signin.js` 使用各自独立的环境变量授权外，其余脚本共用一份 `config.json`；所有脚本互不影响，每步结果都可通过 Server酱/Bark 推送到手机。
+除 `cmcc_yunpan.py`、`unicom/` 联通任务使用各自独立的环境变量授权外，其余脚本共用一份 `config.json`；所有脚本互不影响，每步结果都可通过 Server酱/Bark 推送到手机。
 
 ## 快速开始
 
@@ -371,29 +371,49 @@ python3 cmcc_yunpan.py --check
 - 签到/领记录豆返回 `614/615`：检查 `ydyp_device_token` 是否填了，以及 `ydyp_ua` 是否和抓包设备一致；
 - `authorization` 有效期约 30 天，过期后替换 `ydyp_ck` 即可。
 
-## 中国联通每日签到 `unicom_signin.js`
+## 中国联通全任务 `unicom/unicom_daily.py`
 
-联通脚本来自 `yang7758258/ohhh_QL-Script` v1.3（经 `bestmjj/carrier-daily` 整理），**纯 Node、无第三方依赖**，在当前仓库里只保留核心签到部分：
+联通部分来自 `yang7758258/ohhh_QL-Script` v1.3 + `yule153604/cu-tools`（经 `bestmjj/carrier-daily` 整理），本仓库把**完整可执行任务链**收进 `unicom/` 目录，而不是只保留签到：
 
-- 签到区：每日签到、连签奖励、话费红包；
-- 任务中心：浏览/体验类任务及领奖；
-- 月签有礼；
-- 话费红包余额、积分查询。
+```
+unicom/
+├── unicom_daily.py      # 青龙单任务入口：先跑主脚本，再跑 cu-tools 扩展
+├── unicom_signin.js     # 主脚本：签到区、任务中心、月签有礼、话费红包/积分查询
+├── unicom_tasks.py      # 包装器：把 chinaUnicom.py 的 10 个模块注入主脚本执行
+├── chinaUnicom.py       # 10 个活动模块（见下）
+├── unicom_extras.py     # cu-tools 主脚本未覆盖的 3 个扩展活动独立运行器
+└── cu_tasks/            # cu-tools 任务实现（通通乡村、福利商城九宫格、好运开转等）
+```
 
-不包含上游 `chinaUnicom.py` 的 10 个扩展模块（联通祝福 / 天天领现金 / 权益超市 / 联通阅读 / 联通爱听 / 安全管家 / 联通云盘 / 沃云手机 / 区域专区）和 cu-tools 扩展（通通乡村 / 福利商城九宫格 / 好运开转）；这些需要额外的 Python 文件与依赖，当前仓库未打入。脚本发现对应文件不存在会自动跳过，也可以显式关闭。
+覆盖的活动：
+
+- **主脚本**：每日签到、连签奖励、任务中心、月签有礼、话费红包余额、积分查询；
+- **`chinaUnicom.py` 10 个模块**：首页签到、联通祝福、天天领现金、权益超市、联通阅读、联通爱听、安全管家、联通云盘、沃云手机、区域专区（新疆 / 河南商都 / 云南）；
+- **cu-tools 3 个扩展**：通通乡村（`farm`）、福利商城九宫格（`welfare`）、福利商城好运开转（`slot`）；主脚本未覆盖这 3 个，所以由 `unicom_extras.py` 单独执行。
+
+相比 carrier-daily 原版，本仓库只做了青龙移植适配，未改业务接口：
+
+- 上游文件统一放在 `unicom/`，`unicom_tasks.py`、`chinaUnicom.py` 与主脚本同目录；`unicom_extras.py` 去掉 carrier-daily 的 stdin/JSON 协议，直接读取主脚本写出的 `.unicom_ck.json`；
+- `unicom_daily.py` 串联「主脚本（含 10 个模块）→ 3 个扩展任务」，一个青龙任务即可跑完整套；
+- 未带入 carrier-daily 的 Web 短信登录管理台、`unicom_auto_login.py` / `cap_solver.py`（需要 Chrome/Playwright 和点选验证码），也未带已结束的「乘风破浪 2026」所需 `lt_cmf2026.py`；`ecs_token` 仍通过抓包写入 `unicom_ck`，过期后重新抓包即可；
+- Python 依赖：`requests`、`httpx`、`pycryptodome`、`gmssl`（`requirements.txt` 已更新）；Node 主脚本无第三方 npm 依赖。
 
 ### 环境变量
 
 | 变量 | 必需 | 说明 |
 |------|------|------|
 | `unicom_ck` | 是 | 联通 App 抓包得到的 Cookie 串，至少包含 `ecs_token=eyJ...`；建议整段复制 `Cookie`，例如 `ecs_token=eyJ...; custId=18500000000`，脚本从 `custId`/`u_account`/`c_mobile` 识别手机号 |
-| `unicom_push` | 否 | 是否推送，默认 `on`；不想推送可设 `off`，结果仍会完整打印到青龙日志 |
-| `unicom_all` | 否 | 是否运行 `chinaUnicom.py` 10 个扩展模块，建议设 `off`（当前仓库未带这些文件，设为 off 可少一条跳过日志） |
-| `unicom_cmf` | 否 | 是否运行「乘风破浪 2026」云盘活动，建议设 `off`（活动已结束且未带 `lt_cmf2026.py`） |
-| `unicom_probe` | 否 | 设 `on` 时只查询状态，不签到、不做任务，适合首次验证 token |
-| `unicom_debug` | 否 | 设 `on` 打印请求报文，排查接口时用 |
+| `unicom_all` | 否 | 是否执行 `chinaUnicom.py` 10 个模块，默认 `on` |
+| `unicom_all_skip` | 否 | 跳过指定扩展模块，逗号分隔（如 `woread,aiting`，`enable_` 前缀可省略） |
+| `unicom_woread` | 否 | 是否执行「联通阅读」，默认 `on`；阅读耗时较长，想缩短可设 `off` |
+| `unicom_cmf` | 否 | 「乘风破浪 2026」云盘活动，默认 `off`（活动已结束且未带 `lt_cmf2026.py`，无需打开） |
+| `unicom_push` | 否 | 主脚本是否推送，默认 `on`；不想推送可设 `off`，结果仍会打印到青龙日志 |
+| `UNICOM_EXTRAS` | 否 | 是否执行 cu-tools 3 个扩展任务，默认 `on`；设为 `off` 可只跑主脚本和 10 个模块 |
+| `EXTRAS_TASKS` | 否 | 扩展任务列表，默认 `farm,welfare,slot`，可删减 |
+| `unicom_probe` | 否 | 设 `on` 时主脚本只查询状态、不签到不做任务，适合首次验证 token；做探针时同时设 `UNICOM_EXTRAS=off` |
+| `unicom_debug` | 否 | 设 `on` 打印主脚本原始请求报文，排查接口时用 |
 
-多账号：`unicom_ck` 每行填写一个账号的 Cookie（换行分隔）；当前仓库和脚本本身只按行拆分，不会按 `@` 拆分。
+多账号：`unicom_ck` 每行填写一个账号的 Cookie（换行分隔）；主脚本与扩展任务都会按账号逐个执行。
 
 ### 抓包获取 `ecs_token`
 
@@ -403,20 +423,28 @@ python3 cmcc_yunpan.py --check
 4. 确认 Cookie 里包含 `ecs_token=eyJ...`（很长的 JWT，通常以 `eyJ` 开头）；如果 Cookie 里没有手机号，手动在末尾补 `; custId=你的11位手机号`；
 5. 把整串 Cookie 填入青龙环境变量 `unicom_ck`（一个账号一行）。
 
-首次先做只读探针，确认能识别登录态：
+首次先做只读探针（在 `unicom/` 目录下执行）：
 
 ```bash
-unicom_probe=on node unicom_signin.js
+unicom_probe=on UNICOM_EXTRAS=off python3 unicom_daily.py
 ```
 
-看到账号状态为已登录、正常返回签到/红包/积分信息后，再正常运行一次：
+看到账号状态为已登录、正常返回签到/红包/积分信息后，再正常运行完整任务：
+
+```bash
+python3 unicom_daily.py
+```
+
+也可以分别运行主脚本和扩展任务：
 
 ```bash
 node unicom_signin.js
+python3 unicom_extras.py --cache .unicom_ck.json --tasks farm,welfare,slot
 ```
 
 - 日志出现 `0001 未登录` / `ecs_token 已失效`：重新抓包替换 `unicom_ck`；
-- 上游实测 `ecs_token` 至少可跨天使用（≥25 小时）；本仓库没有带自动登录和登录态轮换（需要 Chrome/Playwright 或额外的短信登录管理台），失效后替换 `unicom_ck` 即可。
+- 上游实测 `ecs_token` 至少可跨天使用（≥25 小时）；本仓库没有带自动登录和登录态轮换（需要 Chrome/Playwright 或 carrier-daily 的短信登录管理台），失效后替换 `unicom_ck` 即可；
+- 运行缓存 `.unicom_ck.json`（主脚本写入）和 `unicom/unicom_token_cache.json`（`chinaUnicom.py` 写入）都含登录态，已在 `.gitignore` 中忽略，不会入库。
 
 ## 定时任务
 
@@ -442,8 +470,8 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 
 本 fork（`qishan-code/cmcc-sign-qinglong`）在原版基础上做了以下青龙适配，**未改动业务逻辑与接口**：
 
-- 移动核心 6 个定时脚本顶部带 `# cron: ...` 与 `# new Env('...')` 注释，用面板「订阅」拉取后会自动识别定时与任务名并建好任务；联通 `unicom_signin.js` 是 Node 脚本，拉到脚本目录后在面板手动建任务；
-- 所有脚本 `--config` 的默认值改为**脚本自身同目录**的 `config.json`（`Path(__file__).resolve().parent / "config.json"`），因此面板自动生成的 `task <命名空间>/<脚本>.py` 不依赖当前工作目录也能读到配置；联通脚本也按自身目录读取 `.unicom_ck.json` 缓存；
+- 移动核心 6 个定时脚本顶部带 `# cron: ...` 与 `# new Env('...')` 注释，用面板「订阅」拉取后会自动识别定时与任务名并建好任务；联通 `unicom/unicom_daily.py` 是完整任务入口，带到脚本目录后在面板手动建一个任务即可；
+- 所有脚本 `--config` 的默认值改为**脚本自身同目录**的 `config.json`（`Path(__file__).resolve().parent / "config.json"`），因此面板自动生成的 `task <命名空间>/<脚本>.py` 不依赖当前工作目录也能读到配置；联通脚本也在 `unicom/` 目录内按自身目录读写 `.unicom_ck.json` 缓存；
 - 其它脚本（`cmcc_fee.py`、`cmcc_flow.py`）同样按脚本同目录找配置，但默认不建任务（原因见第 4 节）。
 
 ### 1. 新建订阅
@@ -457,9 +485,9 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 | 链接 | `https://github.com/qishan-code/cmcc-sign-qinglong.git` |
 | 分支 | `main` |
 | 定时规则 | `0 0 * * *`（每天拉一次即可） |
-| 白名单 | `cmcc_sign.py\|cmcc_wed.py\|cmcc_rate.py\|cmcc_seed.py\|cmcc_gold.py\|cmcc_seckill.py\|cmcc_yunpan.py\|unicom_signin.js` |
+| 白名单 | `cmcc_sign.py\|cmcc_wed.py\|cmcc_rate.py\|cmcc_seed.py\|cmcc_gold.py\|cmcc_seckill.py\|cmcc_yunpan.py\|unicom/unicom_daily.py\|unicom/unicom_signin.js\|unicom/unicom_extras.py` |
 | 黑名单 | 留空 |
-| 依赖文件 | `cmcc_extra.py\|cmcc_session.py` |
+| 依赖文件 | `cmcc_extra\.py\|cmcc_session\.py\|unicom/(unicom_tasks\.py\|chinaUnicom\.py\|cu_tasks/.*)` |
 | 扩展 | 留空（默认 `py`） |
 
 - 面板的 `ql repo` 只把**白名单**里的文件复制并建成任务；**依赖文件**里的文件只复制、不建任务。
@@ -469,7 +497,7 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 
 ### 2. 安装 Python 依赖
 
-面板 → 依赖管理 → Python → 安装：`requests`、`httpx`、`cryptography`（`httpx` 仅 `cmcc_yunpan.py` 使用；`cryptography` 仅 `cmcc_fee.py` 话费查询使用，不跑对应脚本可以不装）。`unicom_signin.js` 是纯 Node 脚本，不需要额外 npm 依赖。
+面板 → 依赖管理 → Python → 安装：`requests`、`httpx`、`cryptography`、`pycryptodome`、`gmssl`（`httpx` 仅 `cmcc_yunpan.py` 使用；`cryptography` 仅 `cmcc_fee.py` 话费查询使用；`pycryptodome`、`gmssl` 供联通 `chinaUnicom.py` 与 `cu_tasks` 使用，不跑联通任务可以不装）。`unicom/unicom_signin.js` 是纯 Node 脚本，不需要额外 npm 依赖。
 
 ### 3. 放置配置
 
@@ -498,11 +526,12 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 
 需要时可在面板手动新建任务，命令同样推荐 `cd /ql/data/scripts/<命名空间> && python3 cmcc_xxx.py --config config.json ...`。
 
-**联通签到任务**：`unicom_signin.js` 不在自动建任务名单里，配置好 `unicom_ck` 后在青龙面板手动新建一个任务即可：
+**联通全任务**：`unicom/unicom_daily.py` 不在自动建任务名单里，配置好 `unicom_ck` 后在青龙面板手动新建一个任务即可：
 
-- 命令：`cd /ql/data/scripts/<命名空间> && node unicom_signin.js`
+- 命令：`cd /ql/data/scripts/<命名空间>/unicom && python3 unicom_daily.py`
 - 定时：建议 `45 8 * * *`（每天 08:45，上游推荐时间）
-- 环境变量：`unicom_ck` 必填；建议再设 `unicom_all=off`、`unicom_cmf=off`，需要推送就保持 `unicom_push=on`。
+- 环境变量：`unicom_ck` 必填；保持 `unicom_all=on`（默认）、`unicom_cmf=off`、`unicom_woread=on`（想缩短时间可设 `off`）、`UNICOM_EXTRAS=on`（默认）；需要推送就保持 `unicom_push=on`。
+- 这个任务会先执行 `unicom_signin.js`（含 `chinaUnicom.py` 10 个模块），再执行 `unicom_extras.py` 的 3 个扩展任务；日志中会分别看到 `[unicom] 1/2`、`[unicom] 2/2` 和 `[extras]` 前缀。
 
 ## 常见问题
 

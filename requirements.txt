@@ -3,3 +3,7 @@ requests
 httpx
 # cmcc_fee.py 话费余额查询的 AES-128-CBC 解密依赖；其余脚本仅需 requests
 cryptography
+# 中国联通 unicom/chinaUnicom.py 与 unicom/cu_tasks/tasks/woread.py 的 AES/RSA 解密依赖
+pycryptodome
+# 中国联通 unicom/cu_tasks/tasks/shangdu.py 的 SM2 国密依赖
+gmssl

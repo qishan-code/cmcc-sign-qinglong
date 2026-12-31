@@ -44,3 +44,5 @@ flow.log
 
 # 联通签到脚本的 ecs_token 缓存（含登录态，不入库）
 .unicom_ck.json
+# 联通 chinaUnicom.py 运行时写入的 token 缓存
+unicom/unicom_token_cache*.json
