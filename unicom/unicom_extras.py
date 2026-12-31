@@ -120,37 +120,33 @@ async def run_account(
     settings: Settings,
     per_task_timeout: int,
 ) -> bool:
-    ok = True
     if not token:
         print(f"[extras] 账号{idx} 无有效 ecs_token，跳过扩展任务", flush=True)
         return False
     t0 = time.time()
     account = EcsAccount(token, idx, mobile)
     mask = f"{mobile[:3]}****{mobile[-4:] if len(mobile) == 11 else ''}"
-    print(
-        f"[extras] 账号{idx} {mask} 开始: {','.join(names)}",
-        flush=True,
-    )
+    print(f"[extras] 账号{idx} {mask} 开始: {','.join(names)}", flush=True)
     try:
         for name in names:
             cls = EXTRA_TASKS[name]
             task = None
-            task_ok = True
             try:
                 task = cls(account, settings)
                 await asyncio.wait_for(task.run(), timeout=per_task_timeout)
             except asyncio.TimeoutError:
-                task_ok = False
                 print(
                     f"[extras]   {cls.label}: 执行超时（>{per_task_timeout}s），已跳过",
                     flush=True,
                 )
-            except Exception as exc:  # 单模块失败不影响其他模块
-                task_ok = False
+            except Exception as exc:  # 单模块失败不影响其他模块，也不让整个任务判失败
                 detail = redact_text(
                     f"{type(exc).__name__}: {exc}", mobile=mobile
                 )
-                print(f"[extras]   {cls.label}: 异常 {detail}", flush=True)
+                if "活动已经结束" in detail or "活动已结束" in detail:
+                    print(f"[extras]   {cls.label}: 活动已结束，跳过", flush=True)
+                else:
+                    print(f"[extras]   {cls.label}: 异常 {detail}", flush=True)
             finally:
                 if task is not None:
                     for ln in clean_task_lines(task.lines, cls.label):
@@ -159,7 +155,6 @@ async def run_account(
                         await task.close()
                     except Exception:
                         pass
-            ok = ok and task_ok
     finally:
         try:
             await account.close()
@@ -169,7 +164,8 @@ async def run_account(
         f"[extras] 账号{idx} 完成，耗时 {round(time.time() - t0, 1)}s",
         flush=True,
     )
-    return ok
+    # 单个扩展活动结束、未登录或接口异常都属于业务状态，不让青龙任务整体判失败
+    return True
 
 
 async def _run_all(
