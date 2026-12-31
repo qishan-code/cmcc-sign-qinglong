@@ -175,7 +175,8 @@ def jsessionid_of(cookie: str) -> str:
     return m.group(1)
 
 
-def build_headers(url: str, plain: str, cookie: str, xk: str) -> dict:
+def build_headers(url: str, plain: str, cookie: str, xk: str,
+                  user_agent: str = "", referer: str = "") -> dict:
     """按抓包还原签名头。x-time/x-nonce 每次现取，x-sign 用当前 JSESSIONID 值。"""
     jsid = jsessionid_of(cookie)
     ts = str(int(time.time() * 1000))
@@ -184,19 +185,34 @@ def build_headers(url: str, plain: str, cookie: str, xk: str) -> dict:
     token = base64.b64encode(
         _cbc(TOK_KEY, TOK_IV, f"{xk}_{path}_{ts}_{nonce}".encode(), True)
     ).decode()
-    return {
+    ua = user_agent
+    if not ua:
+        try:
+            tpl = json.loads(plain)
+        except Exception:
+            tpl = {}
+        if str(tpl.get("sb", "")).lower() == "apple":
+            ua = UA
+        else:
+            ua = (f"okhttp/3.14.9 ChinaMobile/{tpl.get('cv', '12.5.5')} "
+                  f"(Linux; Android {tpl.get('sv', '12')}; {tpl.get('sn', '')})")
+            if not referer:
+                referer = "Android_StartPageActivity"
+    headers = {
         "x-qen": "14",
-        "Accept": "*/*",
         "xs": hashlib.md5(f"{url}_{plain}_{SALT}".encode()).hexdigest(),
         "x-sign": hashlib.md5(f"{token}_{ts}_{nonce}_{jsid}".encode()).hexdigest(),
         "x-nonce": nonce,
         "x-token": token,
-        "Accept-Encoding": "deflate",
-        "Content-Type": "application/Json",
+        "Accept-Encoding": "gzip",
+        "Content-Type": "application/json; charset=utf-8",
         "x-time": ts,
-        "User-Agent": UA,
+        "User-Agent": ua,
         "Cookie": cookie,
     }
+    if referer:
+        headers["referer"] = referer
+    return headers
 
 
 # ---------------------------------------------------------------- profile
@@ -236,6 +252,8 @@ def load_profile_from_har(path: str) -> dict:
             "template": template,
             "xk": template["xk"],
             "phone": str(template.get("tel") or ""),
+            "user_agent": hdr.get("user-agent") or "",
+            "referer": hdr.get("referer") or "",
             "captured_at": entry.get("startedDateTime"),
         }))
     if not candidates:
@@ -456,7 +474,8 @@ def mint_cookie(profile: dict, timeout: int = 25) -> str | None:
     url = profile["url"]
     plain = json.dumps(profile["template"], separators=(",", ":"), ensure_ascii=False)
     placeholder = f"JSESSIONID={uuid.uuid4()}; UID=placeholder"
-    headers = build_headers(url, plain, placeholder, profile["xk"])
+    headers = build_headers(url, plain, placeholder, profile["xk"],
+                            profile.get("user_agent", ""), profile.get("referer", ""))
 
     s = requests.Session()
     s.trust_env = False  # 不继承系统代理，避免抓包工具 MITM 证书干扰
@@ -508,7 +527,8 @@ def refresh(profile: dict, timeout: int = 25, config_path: str = "",
     cookie = profile.get("cookie") or ""
     if not re.search(r"JSESSIONID=", cookie):
         cookie = f"JSESSIONID={uuid.uuid4()}; UID=placeholder"
-    headers = build_headers(url, plain, cookie, profile["xk"])
+    headers = build_headers(url, plain, cookie, profile["xk"],
+                            profile.get("user_agent", ""), profile.get("referer", ""))
 
     s = requests.Session()
     s.trust_env = False  # 不继承系统代理，避免抓包工具 MITM 证书干扰
