@@ -14,11 +14,12 @@
 | `cmcc_seckill.py` | 假期限时秒杀（如 5 元话费加赠券） | 仅活动期 |
 | `cmcc_fee.py` | 话费余额查询并推送（会话仅 ~180 秒，须抓完立刻跑，不能进定时任务） | 手动 |
 | `cmcc_flow.py` + `flow.js` | 流量余量 → iPhone 桌面 Widget（每 15 分钟自动刷新；`t` 有效期内无需再抓包） | Mac 常驻每 15 分钟 |
+| `cmcc_yunpan.py` | 中国移动云盘（云朵中心）AI豆签到、任务、记录豆领取、备份/通知任务及活动巡检；使用独立的 `ydyp_*` 环境变量授权 | 每天 4 次（8/10/12/15 点） |
 | `liaoning/liaoning.py` | [辽宁移动专属活动](docs/liaoning.md)（充值先领券抽奖） | 辽宁号码每天 1 次 |
 
 分省/分活动的详细说明归档在 [docs/](docs/) 目录（如 [辽宁移动活动](docs/liaoning.md)）。
 
-所有脚本共用一份配置和凭证，互不影响；每步结果都可通过 Server酱/Bark 推送到手机。
+除 `cmcc_yunpan.py` 使用独立环境变量授权外，其余脚本共用一份 `config.json`；所有脚本互不影响，每步结果都可通过 Server酱/Bark 推送到手机。
 
 ## 快速开始
 
@@ -327,6 +328,48 @@ tail -20 ~/Library/Mobile\ Documents/iCloud~dk~simonbs~Scriptable/Documents/flow
 关键字段：`planRemianFlowRes[].planRemianFlowInfoRes[]` 的 `planName` / `validDate` / `expireDate` / `expireFlag`，
 以及 `flowInfoRes[]` 的 `totalRes` / `usedRes` / `remainRes` / `unit`（`03`=MB，`04`=GB）。
 
+## 中国移动云盘签到 `cmcc_yunpan.py`
+
+移动云盘（云朵中心 / 云盘专属 AI豆）签到脚本，与上面中国移动 App 脚本的凭证完全独立，**不读取 `config.json`**，只读取环境变量：
+
+| 变量 | 必需 | 说明 |
+|------|------|------|
+| `ydyp_ck` | 是 | `authorization#手机号[#jwtToken][#deviceId]`，多账号用 `@` 分隔；一般填 `authorization#手机号` 即可 |
+| `ydyp_ua` | 是 | 自己手机的完整 User-Agent（含结尾 `MCloudApp/版本`）；必须与设备令牌配套 |
+| `ydyp_device_token` | 强烈建议 | 真机设备令牌（约 88 字符 base64）；不填签到/领记录豆可能返回 `614` |
+| `ydyp_device_id` | 否 | 全局默认设备号 UUID；留空时脚本按账号手机号派生 |
+| `ydyp_upload_fill` | 否 | 是否补足上传任务，默认 `0`；上游实测无效，建议保持 `0` |
+
+依赖：`httpx`、`requests`（`pip3 install -r requirements.txt`，青龙在依赖管理里安装 `httpx`）。
+
+### 抓包获取授权
+
+1. 手机安装 Reqable 并信任证书，打开 HTTPS 抓包（没有 root 的手机若 App 拒绝抓包，可先用浏览器登录云朵中心 H5 `m.mcloud.139.com` 拿 `authorization`，但 `ydyp_ua` 和 `ydyp_device_token` 仍需从 App 请求里取）。
+2. 打开「中国移动云盘」App，进入云朵中心 / AI豆页面，让页面产生 `m.mcloud.139.com` 请求。
+3. 任选一条发往 `m.mcloud.139.com`（或 `user-njs.yun.139.com`）的请求，复制请求头：
+   - `authorization`：整串复制，通常形如 `Basic bW9iaWxl...`，作为 `ydyp_ck` 的第 1 段；
+   - `User-Agent`：整串复制，填到 `ydyp_ua`。
+4. 取设备令牌 `ydyp_device_token`：在抓包记录里搜 `receiveV3`，打开那条 POST，复制请求体里的 `deviceId` 整串（约 88 字符 base64，形如 `AbCd...==`）；如果暂时没有 `receiveV3`，也可以看 `startSignIn` 请求 URL 参数里的 `deviceId`，或 `exchangeV3` 请求体里的 `deviceId`。注意不要把 `tyrzLogin` 请求体里的 UUID 设备号当成这个设备令牌。
+5. 拼接 `ydyp_ck`：
+   ```text
+   authorization#手机号
+   ```
+   例如：
+   ```text
+   ydyp_ck=Basic bW9iaWxl...xxx#13800000000
+   ```
+   也可以在手机号后追加可选的第 3、4 段：`authorization#手机号#jwtToken#deviceId`。多账号用 `@` 分隔。
+
+配置完后先跑只读自检（不签到、不领豆、不抽奖）：
+
+```bash
+python3 cmcc_yunpan.py --check
+```
+
+- 返回 `05050006 暂无权限`：`authorization` 已过期或复制不完整，重新抓包；
+- 签到/领记录豆返回 `614/615`：检查 `ydyp_device_token` 是否填了，以及 `ydyp_ua` 是否和抓包设备一致；
+- `authorization` 有效期约 30 天，过期后替换 `ydyp_ck` 即可。
+
 ## 定时任务
 
 macOS crontab 示例（按需取舍，路径替换为实际目录）：
@@ -366,7 +409,7 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 | 链接 | `https://github.com/qishan-code/cmcc-sign-qinglong.git` |
 | 分支 | `main` |
 | 定时规则 | `0 0 * * *`（每天拉一次即可） |
-| 白名单 | `cmcc_sign.py\|cmcc_wed.py\|cmcc_rate.py\|cmcc_seed.py\|cmcc_gold.py\|cmcc_seckill.py` |
+| 白名单 | `cmcc_sign.py\|cmcc_wed.py\|cmcc_rate.py\|cmcc_seed.py\|cmcc_gold.py\|cmcc_seckill.py\|cmcc_yunpan.py` |
 | 黑名单 | 留空 |
 | 依赖文件 | `cmcc_extra.py\|cmcc_session.py` |
 | 扩展 | 留空（默认 `py`） |
@@ -378,7 +421,7 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 
 ### 2. 安装 Python 依赖
 
-面板 → 依赖管理 → Python → 安装：`requests`、`cryptography`（`cryptography` 仅 `cmcc_fee.py` 话费查询使用，不跑它可以不装）。
+面板 → 依赖管理 → Python → 安装：`requests`、`httpx`、`cryptography`（`httpx` 仅 `cmcc_yunpan.py` 使用；`cryptography` 仅 `cmcc_fee.py` 话费查询使用，不跑对应脚本可以不装）。
 
 ### 3. 放置配置
 
