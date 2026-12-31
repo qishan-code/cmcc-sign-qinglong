@@ -409,7 +409,7 @@ unicom/
 | `unicom_cmf` | 否 | 「乘风破浪 2026」云盘活动，默认 `off`（活动已结束且未带 `lt_cmf2026.py`，无需打开） |
 | `unicom_push` | 否 | 主脚本是否推送，默认 `on`；不想推送可设 `off`，结果仍会打印到青龙日志 |
 | `UNICOM_EXTRAS` | 否 | 是否执行 cu-tools 3 个扩展任务，默认 `on`；设为 `off` 可只跑主脚本和 10 个模块 |
-| `EXTRAS_TASKS` | 否 | 扩展任务列表，默认 `farm,welfare,slot`，可删减 |
+| `EXTRAS_TASKS` | 否 | 扩展任务列表，默认 `farm,welfare,slot`；`cu_tools` 全部可选名称：`farm`（通通乡村）、`welfare`（福利商城九宫格）、`slot`（好运开转）、`market`（权益超市）、`sign`（签到区）、`sec`（安全管家）、`shangdu`（商都福利）、`uphone`（云手机积分）、`woread`（沃阅读积分）、`xj`（新疆联通）。后 7 个与主脚本模块功能重叠，carrier-daily 默认不跑，需要时再手动加 |
 | `unicom_probe` | 否 | 设 `on` 时主脚本只查询状态、不签到不做任务，适合首次验证 token；做探针时同时设 `UNICOM_EXTRAS=off` |
 | `unicom_debug` | 否 | 设 `on` 打印主脚本原始请求报文，排查接口时用 |
 

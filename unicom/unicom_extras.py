@@ -29,21 +29,13 @@ if str(HERE) not in sys.path:
 
 from cu_tasks.common import redact_text  # noqa: E402
 from cu_tasks.config import Settings  # noqa: E402
+from cu_tasks.registry import TASKS as CU_TASKS  # noqa: E402
 from cu_tasks.session import Account  # noqa: E402
-from cu_tasks.tasks.farm import FarmTask  # noqa: E402
-from cu_tasks.tasks.slot import SlotTask  # noqa: E402
-from cu_tasks.tasks.welfare import WelfareTask  # noqa: E402
 
-EXTRA_TASKS: dict[str, type] = {
-    "farm": FarmTask,
-    "welfare": WelfareTask,
-    "slot": SlotTask,
-}
-TASK_LABELS = {
-    "farm": "通通乡村",
-    "welfare": "福利商城九宫格",
-    "slot": "福利商城好运开转",
-}
+# 暴露 cu-tools 全部任务（默认仍只跑 carrier-daily 实际启用的 3 个全国活动，
+# 其余模块与 chinaUnicom.py 的 10 个模块有重叠，可通过 EXTRAS_TASKS 按需选择）
+EXTRA_TASKS: dict[str, type] = {task.name: task for task in CU_TASKS}
+TASK_LABELS = {task.name: task.label for task in CU_TASKS}
 
 MAX_LINES_PER_TASK = 80
 LINE_RE = re.compile(
@@ -133,6 +125,14 @@ async def run_account(
             task = None
             try:
                 task = cls(account, settings)
+                if not task.applicable():
+                    print(
+                        f"[extras]   {cls.label}: 当前账号归属地不适用，跳过",
+                        flush=True,
+                    )
+                    await task.close()
+                    task = None
+                    continue
                 await asyncio.wait_for(task.run(), timeout=per_task_timeout)
             except asyncio.TimeoutError:
                 print(
