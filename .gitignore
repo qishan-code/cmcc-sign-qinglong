@@ -41,3 +41,6 @@ session.log
 sign2.log
 .cmcc_flow_state_*.json
 flow.log
+
+# 联通签到脚本的 ecs_token 缓存（含登录态，不入库）
+.unicom_ck.json
