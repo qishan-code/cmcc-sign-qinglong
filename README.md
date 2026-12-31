@@ -349,7 +349,7 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 
 ## 青龙面板部署（青龙定向优化 fork）
 
-本 fork（`50904511/cmcc-sign-qinglong`）在原版基础上做了以下青龙适配，**未改动业务逻辑与接口**：
+本 fork（`qishan-code/cmcc-sign-qinglong`）在原版基础上做了以下青龙适配，**未改动业务逻辑与接口**：
 
 - 6 个定时脚本顶部带 `# cron: ...` 与 `# new Env('...')` 注释，用面板「订阅」拉取后会自动识别定时与任务名并建好任务；
 - 所有脚本 `--config` 的默认值改为**脚本自身同目录**的 `config.json`（`Path(__file__).resolve().parent / "config.json"`），因此面板自动生成的 `task <命名空间>/<脚本>.py` 不依赖当前工作目录也能读到配置；
@@ -363,7 +363,7 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 |------|------|
 | 名称 | `cmcc-sign-qinglong` |
 | 类型 | 公开仓库 |
-| 链接 | `https://github.com/50904511/cmcc-sign-qinglong.git` |
+| 链接 | `https://github.com/qishan-code/cmcc-sign-qinglong.git` |
 | 分支 | `main` |
 | 定时规则 | `0 0 * * *`（每天拉一次即可） |
 | 白名单 | `cmcc_sign.py\|cmcc_wed.py\|cmcc_rate.py\|cmcc_seed.py\|cmcc_gold.py\|cmcc_seckill.py` |
@@ -372,7 +372,7 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 | 扩展 | 留空（默认 `py`） |
 
 - 面板的 `ql repo` 只把**白名单**里的文件复制并建成任务；**依赖文件**里的文件只复制、不建任务。
-- 创建后点「运行」，首次拉取会在脚本管理里生成命名空间目录（如 `50904511_cmcc-sign-qinglong`）并自动创建 6 个任务。
+- 创建后点「运行」，首次拉取会在脚本管理里生成命名空间目录（如 `qishan-code_cmcc-sign-qinglong`）并自动创建 6 个任务。
 - 首次拉取完成后，建议把该订阅的「自动添加任务 / 自动删除任务」都关掉：面板靠 `task <命名空间>/<脚本>` 命令格式判断任务归属，之后如果你手工改过任务命令，再次拉取可能重复建任务。
 - 后续同步上游：`git fetch upstream && git merge upstream/main`（`upstream` 指向 `mli84/cmcc-auto-checkin`），保留本 fork 的青龙适配提交即可。
 
