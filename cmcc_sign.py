@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# cron: 26 6 * * *
+# new Env('移动每日签到')
 """
 中国移动 App「签到领流量/话费」自动签到脚本
 ================================================
@@ -664,7 +666,7 @@ def run(cfg: Config, dry_run: bool, claim: bool = True, tasks: bool = False,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="中国移动 App 签到自动脚本")
-    parser.add_argument("--config", default="config.json", help="配置文件路径（默认 config.json）")
+    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"), help="配置文件路径（默认脚本同目录 config.json）")
     parser.add_argument("--dry-run", action="store_true", help="只查询状态，不执行签到/领奖")
     parser.add_argument("--claim", dest="claim", action="store_true", default=True,
                         help="签到后自动领取累计/连签奖励（默认开启）")

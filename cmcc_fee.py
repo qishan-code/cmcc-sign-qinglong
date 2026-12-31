@@ -132,8 +132,8 @@ def run(config_path: str) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="中国移动话费余额查询（充值页 H5 通道）")
-    parser.add_argument("--config", default="config.json",
-                        help="配置文件路径（默认 config.json，需含 fee_session_cookie）")
+    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"),
+                        help="配置文件路径（默认脚本同目录 config.json，需含 fee_session_cookie）")
     args = parser.parse_args()
 
     logging.basicConfig(

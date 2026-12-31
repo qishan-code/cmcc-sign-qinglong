@@ -347,6 +347,66 @@ macOS crontab 示例（按需取舍，路径替换为实际目录）：
 
 分钟刻意避开整点，配合 `--delay` 随机延迟降低风控风险。GitHub Actions 亦可（secrets 里配 `CMCC_APP_TOKEN`、`CMCC_PHONE` 等环境变量即可，无需 config 文件）；注意在 App 内切换账号登录会使 `app_token` 失效，云上定时请留意推送的失败告警。
 
+## 青龙面板部署（青龙定向优化 fork）
+
+本 fork（`50904511/cmcc-sign-qinglong`）在原版基础上做了以下青龙适配，**未改动业务逻辑与接口**：
+
+- 6 个定时脚本顶部带 `# cron: ...` 与 `# new Env('...')` 注释，用面板「订阅」拉取后会自动识别定时与任务名并建好任务；
+- 所有脚本 `--config` 的默认值改为**脚本自身同目录**的 `config.json`（`Path(__file__).resolve().parent / "config.json"`），因此面板自动生成的 `task <命名空间>/<脚本>.py` 不依赖当前工作目录也能读到配置；
+- 其它脚本（`cmcc_fee.py`、`cmcc_flow.py`）同样按脚本同目录找配置，但默认不建任务（原因见第 4 节）。
+
+### 1. 新建订阅
+
+青龙面板 → 订阅管理 → 创建订阅：
+
+| 字段 | 填写 |
+|------|------|
+| 名称 | `cmcc-sign-qinglong` |
+| 类型 | 公开仓库 |
+| 链接 | `https://github.com/50904511/cmcc-sign-qinglong.git` |
+| 分支 | `main` |
+| 定时规则 | `0 0 * * *`（每天拉一次即可） |
+| 白名单 | `cmcc_sign.py\|cmcc_wed.py\|cmcc_rate.py\|cmcc_seed.py\|cmcc_gold.py\|cmcc_seckill.py` |
+| 黑名单 | 留空 |
+| 依赖文件 | `cmcc_extra.py\|cmcc_session.py` |
+| 扩展 | 留空（默认 `py`） |
+
+- 面板的 `ql repo` 只把**白名单**里的文件复制并建成任务；**依赖文件**里的文件只复制、不建任务。
+- 创建后点「运行」，首次拉取会在脚本管理里生成命名空间目录（如 `50904511_cmcc-sign-qinglong`）并自动创建 6 个任务。
+- 首次拉取完成后，建议把该订阅的「自动添加任务 / 自动删除任务」都关掉：面板靠 `task <命名空间>/<脚本>` 命令格式判断任务归属，之后如果你手工改过任务命令，再次拉取可能重复建任务。
+- 后续同步上游：`git fetch upstream && git merge upstream/main`（`upstream` 指向 `mli84/cmcc-auto-checkin`），保留本 fork 的青龙适配提交即可。
+
+### 2. 安装 Python 依赖
+
+面板 → 依赖管理 → Python → 安装：`requests`、`cryptography`（`cryptography` 仅 `cmcc_fee.py` 话费查询使用，不跑它可以不装）。
+
+### 3. 放置配置
+
+脚本会被复制到 `/ql/data/scripts/<命名空间>/`（以面板「脚本管理」实际显示的目录为准）。把 `config.example.json` 复制为该目录下的 `config.json`，按上文「获取凭证」「配置说明」填好 `app_token` 等字段即可。
+
+多账号：同一目录下放 `config2.json`、`config3.json`…，任务命令里用 `--config` 指定（`config*.json` 已被 `.gitignore` 忽略，不会提交到 git）。
+
+### 4. 自动创建的任务与推荐调整
+
+默认自动建 6 个任务（时间均为北京时间）：
+
+| 任务名 | 脚本 | 定时 | 默认行为 | 建议 |
+|--------|------|------|----------|------|
+| 移动每日签到 | `cmcc_sign.py` | `26 6 * * *` | 仅每日签到 | 建议把命令改为 `cd /ql/data/scripts/<命名空间> && python3 cmcc_sign.py --tasks --games --wed --delay 1800`，一次性跑签到+领奖+AI豆+拓展+周三充值日 |
+| 移动周三充值日 | `cmcc_wed.py` | `41 6 * * *` | 周三充值日拼图任务+抽奖 | 保留；如要抢周三充值日秒杀，另建一个每周三 `55 7 * * 3` 的任务：`cd /ql/data/scripts/<命名空间> && python3 cmcc_wed.py --seckill` |
+| 移动评价有礼 | `cmcc_rate.py` | `12 9 * * 1` | 满分评价 | 想顺手用评价币兑换就改为 `... cmcc_rate.py --exchange` |
+| 移动AI豆苗 | `cmcc_seed.py` | `33 6 * * *` | 做任务+领阳光值 | 保留 |
+| 移动AI豆兑换 | `cmcc_gold.py` | `47 6 * * *` | 兑换话费券 | 保留 |
+| 移动限时秒杀 | `cmcc_seckill.py` | `52 11 * * *` | 常驻等到下一场（默认最近未开始场次）开抢 | 活动期保留，长期无活动可禁用 |
+
+`--tasks --games --wed --delay 1800` 等参数无法写进 `# cron` 头自动生成的面板命令里，需要在面板里手工改一次（改完记得关订阅的自动删/增任务）。
+
+**不自动建任务的两个脚本：**
+- `cmcc_fee.py`：话费余额查询，`fee_session_cookie` 会话仅约 180 秒有效，需要现抓现跑，不适合定时；
+- `cmcc_flow.py` (+ `flow.js`)：流量余量写 iCloud Drive 给 iPhone Scriptable Widget 用，是 macOS 场景，青龙容器里没有 iCloud 目录。
+
+需要时可在面板手动新建任务，命令同样推荐 `cd /ql/data/scripts/<命名空间> && python3 cmcc_xxx.py --config config.json ...`。
+
 ## 常见问题
 
 - **什么时候需要重新抓包？** 首次配置抓一次（取 `app_token` 与会话模板）。此外模板里的 `t`

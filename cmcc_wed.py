@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# cron: 41 6 * * *
+# new Env('移动周三充值日')
 """
 中国移动 App「周三充值日」拼图抽奖自动化脚本
 ================================================
@@ -43,6 +45,7 @@ import random
 import sys
 import time
 from datetime import datetime, timedelta
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
@@ -558,7 +561,7 @@ def seckill_run(cfg: Config, at: str, lead: float, interval: float,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="中国移动「周三充值日」拼图抽奖自动脚本")
-    parser.add_argument("--config", default="config.json", help="配置文件路径（默认 config.json，与 cmcc_sign.py 共用）")
+    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"), help="配置文件路径（默认脚本同目录 config.json，与 cmcc_sign.py 共用）")
     parser.add_argument("--dry-run", action="store_true", help="只查状态，不做任务不抽奖")
     parser.add_argument("--delay", type=int, default=0, metavar="N", help="启动前随机延迟 0~N 秒")
     parser.add_argument("--seckill", action="store_true",

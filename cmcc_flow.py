@@ -646,7 +646,7 @@ def self_test() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="流量余量 → Scriptable Widget")
-    ap.add_argument("--config", default="config.json")
+    ap.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"))
     ap.add_argument("--dry-run", action="store_true", help="只打印，不落盘不推送")
     ap.add_argument("--force", action="store_true", help="忽略夜间时段限制")
     ap.add_argument("--self-test", action="store_true")

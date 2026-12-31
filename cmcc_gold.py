@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# cron: 47 6 * * *
+# new Env('移动AI豆兑换')
 """
 中国移动「签到专属AI豆」话费券自动兑换脚本
 ==========================================
@@ -30,6 +32,7 @@ import json
 import logging
 import sys
 import time
+from pathlib import Path
 
 from cmcc_sign import Config, api_headers, exchange_session, notify
 
@@ -154,8 +157,8 @@ def run(config_path: str, dry_run: bool = False,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="签到专属AI豆话费券自动兑换")
-    parser.add_argument("--config", default="config.json",
-                        help="配置文件路径（默认 config.json，与主脚本共用）")
+    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"),
+                        help="配置文件路径（默认脚本同目录 config.json，与主脚本共用）")
     parser.add_argument("--dry-run", action="store_true",
                         help="只查余额/档位，不兑换")
     args = parser.parse_args()

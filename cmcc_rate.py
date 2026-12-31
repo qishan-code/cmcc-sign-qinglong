@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# cron: 12 9 * * 1
+# new Env('移动评价有礼')
 """
 中国移动「评价有礼」自动满分评价 + 评价币兑换脚本
 ================================================
@@ -40,6 +42,7 @@ import argparse
 import logging
 import sys
 import time
+from pathlib import Path
 
 import requests
 
@@ -178,8 +181,8 @@ def run(cfg: Config, dry_run: bool, exchange_id: str | None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="中国移动「评价有礼」自动评价脚本")
-    parser.add_argument("--config", default="config.json",
-                        help="配置文件路径（默认 config.json，与 cmcc_sign.py 共用）")
+    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"),
+                        help="配置文件路径（默认脚本同目录 config.json，与 cmcc_sign.py 共用）")
     parser.add_argument("--dry-run", action="store_true",
                         help="只查评价机会/余额/档位，不评价不兑换")
     parser.add_argument("--exchange", nargs="?", const="auto", metavar="PRIZE_ID",

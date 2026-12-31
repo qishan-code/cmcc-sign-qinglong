@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# cron: 52 11 * * *
+# new Env('移动限时秒杀')
 """
 中国移动「签到有礼」假期秒杀抢券脚本
 ====================================
@@ -41,6 +43,7 @@ import logging
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from cmcc_sign import (
     API_MARK,
@@ -327,7 +330,7 @@ def run(cfg: Config, dry_run: bool, once: bool, at: str | None,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="中国移动「签到有礼」假期秒杀抢券脚本")
-    parser.add_argument("--config", default="config.json", help="配置文件路径（默认 config.json，与 cmcc_sign.py 共用）")
+    parser.add_argument("--config", default=str(Path(__file__).resolve().parent / "config.json"), help="配置文件路径（默认脚本同目录 config.json，与 cmcc_sign.py 共用）")
     parser.add_argument("--dry-run", action="store_true", help="只查场次/校时/资格，不抢")
     parser.add_argument("--once", action="store_true", help="立即打一次 redeem 后退出（验证响应格式）")
     parser.add_argument("--at", metavar="HH:MM[:SS]", help="手动指定开抢时刻（北京时间，调试用）")
